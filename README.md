@@ -10,9 +10,10 @@ Everything here is a drop-in file or a reference document, not an installer — 
 - **`linux/`** — Fedora KDE post-install notes, plus `networking/` drop-ins for DNS and transport tuning:
   - `encrypted-dns/` and `proxy-dns/` are two **alternative** encrypted-DNS stacks — deploy one, not both. Under `encrypted-dns/`, systemd-resolved speaks DNS-over-TLS directly to public resolvers; under `proxy-dns/`, it forwards to a local `dnscrypt-proxy` instead.
   - `90-disable-nm-dns.conf` takes NetworkManager out of the DNS path.
-  - `99-net-transport-optimization.conf` is a heavily-annotated sysctl drop-in (BBR/fq, ECN, MTU blackhole recovery, buffer ceilings).
+  - `99-net-transport-optimization.conf` is a heavily annotated sysctl drop-in (BBR/fq, ECN, MTU blackhole recovery, buffer ceilings).
   - `nts/` and `unencrypted-ntp/` are two **alternative** chrony configs — deploy one, not both. `nts/` is NTS-only (authenticated) and non-smearing; `unencrypted-ntp/` is plain, unauthenticated NTP against Google and Amazon, which hide leap seconds behind a shared 24-hour linear smear (12:00 UTC → 12:00 UTC).
   - Each DNS variant ships a `time-sync-rescue.md` runbook for the cold-boot DNS/clock deadlock (see Notes).
+  - `10-rates.conf` (directly under `linux/`) is a PipeWire drop-in that sets the default and allowed sample rates.
 - **`windows/`** — Group Policy privacy hardening checklist, `winget` app lists, a UTC-RTC registry tweak, a disk-partitioning script, and misc hardware/app config notes.
 
 ## Installation
@@ -33,8 +34,13 @@ sudo cp linux/networking/nts/chronyd /etc/sysconfig/chronyd
 #     sudo cp linux/networking/unencrypted-ntp/chronyd /etc/sysconfig/chronyd
 
 sudo systemctl restart NetworkManager systemd-resolved chronyd
-sudo sysctl -p /etc/sysctl.d/99-net-transport-optimization.conf
-sudo dracut --force   # the initramfs carries a copy of the sysctl file
+sudo systemctl restart systemd-sysctl   # same parser and precedence as boot
+sudo dracut --regenerate-all --force    # every initramfs carries a copy of the sysctl file
+
+# Optional: PipeWire sample rates (restart PipeWire as your normal user, not root)
+sudo mkdir -p /etc/pipewire/pipewire.conf.d
+sudo cp linux/10-rates.conf /etc/pipewire/pipewire.conf.d/
+systemctl --user restart pipewire
 ```
 
 If you're using `proxy-dns/`, also merge `common/dnscrypt-proxy-reference.txt` into `/etc/dnscrypt-proxy/dnscrypt-proxy.toml` (it's overrides only, not a complete config).
@@ -49,7 +55,7 @@ windows\setup-partitions.bat
 reg import windows\enable-utc.reg
 ```
 
-Then run the lines in `windows/apps.txt` (or `apps-for-others.txt`) through `winget` one at a time, and work through `windows/windows-group-policy-settings.md` manually in `gpedit.msc` — Group Policy isn't scriptable from a plain file.
+Then run the `winget install` commands in `windows/apps.txt` (or `apps-for-others.txt`) one at a time, and work through `windows/windows-group-policy-settings.md` manually in `gpedit.msc` — Group Policy isn't scriptable from a plain file.
 
 ## Requirements
 
@@ -60,7 +66,7 @@ Then run the lines in `windows/apps.txt` (or `apps-for-others.txt`) through `win
 
 - `dns=none` (in `90-disable-nm-dns.conf`) means nothing writes `/etc/resolv.conf` — point it at the stub yourself (symlink to `/run/systemd/resolve/stub-resolv.conf`) or name resolution stops at the next reboot.
 - Both DNS stacks depend on a correct clock for TLS, and time sync depends on DNS — a circular dependency covered by the `time-sync-rescue.md` runbooks and by `chronyd -s`, which floors the clock at boot from the drift file.
-- `tuned` applies its profile after `systemd-sysctl` at boot and can override values from `99-net-transport-optimization.conf`; re-check after a full reboot if something regresses.
+- `tuned` starts after `systemd-sysctl`, but it re-applies `/etc/sysctl.d` on top of its own profile (`reapply_sysctl = 1`), so it cannot override `99-net-transport-optimization.conf` except for the two `-`-prefixed keys, and only through a profile that sets them. The real override risk is `/etc/sysctl.conf`, which sorts after this file; keep it comment-only. `default_qdisc = fq` reaches existing interfaces only after a reboot. See ORDERING and VERIFY in the file.
 
 ## Licensing
 

@@ -166,4 +166,4 @@ All paths below start at: `Local Computer Policy > Computer Configuration > Admi
 ## Notes
 - These are intended for a fresh Windows install — applying to an existing install can cause quirks.
 - Each policy has Windows' own explanation built into the Group Policy Editor (`gpedit.msc`), worth reading as you configure it.
-- Entries marked `(+)`, `(-)`, or `(~)` are personal additions/notes, not from the original Privacy Guides list — double-check they still match your Windows build before applying.
+- Entries marked `(+)` are personal additions, not from the original Privacy Guides list; `(-)` and `(~)` are personal notes on entries that are from it. Double-check all marked entries still match your Windows build before applying.

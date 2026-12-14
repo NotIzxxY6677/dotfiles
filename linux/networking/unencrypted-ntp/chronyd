@@ -15,7 +15,7 @@
 #      that has failed or been reset, and until it can, the server names in
 #      chrony.conf do not resolve.
 #
-# -F 2 Turn on the system call filter at level 2, which blocks a small set of
+# -F 2 Turns on the system call filter at level 2, which blocks a small set of
 #      high-risk calls such as fork and exec. Level 1 instead permits only the
 #      calls chronyd is expected to make, which is stricter but can kill the
 #      daemon when a system library makes an unexpected one. Level 2 gives up
